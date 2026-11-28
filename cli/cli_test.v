@@ -345,6 +345,7 @@ fn test_completion_scripts() {
 }
 
 fn test_completion_golden() {
-	expected := $embed_file('testdata/completion_bash.out').to_string()
+	// Checkouts on Windows may convert the fixture to CRLF.
+	expected := $embed_file('testdata/completion_bash.out').to_string().replace('\r\n', '\n')
 	assert completion_script('app', 'bash') == expected
 }
