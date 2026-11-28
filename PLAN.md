@@ -163,7 +163,7 @@ termkit/
 - [x] Full `v fmt -l`, `v check-md`, `v -silent test .` pass locally.
 - [x] Every public symbol has a doc comment; `v doc -all termkit` succeeds.
 - [x] Golden completion fixture for the bash script.
-- [x] Push to `mahdir-ir/termkit`.
+- [x] Push to `mahdirir/termkit`.
 - [x] VPM registration as `mahdirir.termkit` (live on vpm.vlang.io).
 
 ### M7 — Subprocess + TTY control (done)

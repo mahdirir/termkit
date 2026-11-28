@@ -122,6 +122,6 @@ and command line interface.
 - [x] `v check-md` passes on every Markdown file.
 - [x] All examples compile with the master-based compiler; non-interactive
       examples can run in CI.
-- [x] Module is pushed to `mahdir-ir/termkit` as a standalone package.
+- [x] Module is pushed to `mahdirir/termkit` as a standalone package.
 - [x] VPM registration is live as `mahdirir.termkit` on vpm.vlang.io.
       No `vlib` fold-in or `vlang/v` PR is part of this phase.
