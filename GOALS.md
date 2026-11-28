@@ -72,7 +72,7 @@ and command line interface.
    - No vendored C libraries and no new OS-level dependencies.
 
 9. **Zero-dependency VPM module.**
-   - `v install mahdir-ir.termkit` works with a stock V toolchain.
+   - `v install mahdirir.termkit` works with a stock V toolchain.
    - No module-level globals that leak between programs.
 
 10. **Standalone package shape.**
@@ -85,6 +85,16 @@ and command line interface.
     - README, GOALS, PLAN, doc comments on every public symbol.
     - At least one runnable example per major feature area.
     - Markdown and V sources pass `v check-md` and `v fmt -l`.
+
+12. **Terminal awareness and composition.**
+    - Query background/foreground colors, cursor position and device
+      attributes; decode replies into messages without patching `term.ui`.
+    - Adaptive light/dark schemes, color math, extra SGR attributes and
+      forced color profiles for deterministic tests.
+    - OSC 52 clipboard, native cursor state, OS task progress and layered
+      canvas composition with hit-testing.
+    - Static list/tree pretty-printing and a border catalog with per-side
+      colors and gradients.
 
 ## Non-goals
 
@@ -106,12 +116,12 @@ and command line interface.
 
 ## Definition of done for this phase
 
-- [x] All six PLAN milestones complete.
+- [x] All PLAN milestones (M1–M13) complete.
 - [x] `v -silent test .` passes on the clean master-based worktree.
 - [x] `v fmt -l` reports no unformatted V files.
 - [x] `v check-md` passes on every Markdown file.
 - [x] All examples compile with the master-based compiler; non-interactive
       examples can run in CI.
 - [x] Module is pushed to `mahdir-ir/termkit` as a standalone package.
-- [ ] VPM registration awaits explicit approval of the name and description.
+- [x] VPM registration is live as `mahdirir.termkit` on vpm.vlang.io.
       No `vlib` fold-in or `vlang/v` PR is part of this phase.

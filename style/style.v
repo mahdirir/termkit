@@ -40,6 +40,33 @@ pub enum BorderKind {
 	hidden
 }
 
+// BorderSide identifies one side of a box border.
+pub enum BorderSide {
+	top
+	right
+	bottom
+	left
+}
+
+// BorderSides holds SGR parameter strings for each border side. Empty fields
+// fall back to Style.border_fg.
+pub struct BorderSides {
+pub:
+	top    string
+	right  string
+	bottom string
+	left   string
+}
+
+// BorderGradient blends between two colors along a border. A vertical
+// gradient runs from top to bottom; otherwise it runs from left to right.
+pub struct BorderGradient {
+pub:
+	from     Rgb
+	to       Rgb
+	vertical bool = true
+}
+
 // Style describes how a block of text is rendered.
 pub struct Style {
 pub mut:
@@ -75,6 +102,11 @@ pub mut:
 	// border_fg is the SGR parameter for the border color. Empty keeps the
 	// style foreground.
 	border_fg string
+	// border_sides overrides border_fg per side. Empty fields keep border_fg.
+	border_sides ?BorderSides
+	// border_gradient overrides both border_fg and border_sides with a blended
+	// truecolor border.
+	border_gradient ?BorderGradient
 }
 
 // sgr returns the SGR sequence that activates this style.
@@ -163,13 +195,94 @@ fn glyphs_for(kind BorderKind) Glyphs {
 	}
 }
 
-// border_open returns the SGR switch for border glyphs, or an empty string
-// when the border uses the style foreground.
-fn (s Style) border_open() string {
-	if s.border_fg == '' {
+fn (s Style) border_param(side BorderSide) string {
+	if sides := s.border_sides {
+		param := match side {
+			.top { sides.top }
+			.right { sides.right }
+			.bottom { sides.bottom }
+			.left { sides.left }
+		}
+		if param != '' {
+			return param
+		}
+	}
+	return s.border_fg
+}
+
+fn (g BorderGradient) at(side BorderSide, index int, span int) Rgb {
+	t := if span <= 1 {
+		0.0
+	} else {
+		f64(index) / f64(span - 1)
+	}
+	if g.vertical {
+		match side {
+			.top {
+				return g.from
+			}
+			.bottom {
+				return g.to
+			}
+			else {}
+		}
+	} else {
+		match side {
+			.left {
+				return g.from
+			}
+			.right {
+				return g.to
+			}
+			else {}
+		}
+	}
+	return blend_rgb(g.from, g.to, t)
+}
+
+// corner_side picks the color source for a corner. Horizontal gradients place
+// the from/to endpoints on the left/right sides, so right corners must follow
+// the right side rather than the top/bottom row.
+fn (s Style) corner_side(vertical BorderSide, horizontal BorderSide) BorderSide {
+	if grad := s.border_gradient {
+		if !grad.vertical {
+			return horizontal
+		}
+	}
+	return vertical
+}
+
+// border_color returns the SGR opener for a single border cell. Hidden borders
+// carry no color: they reserve layout without painting anything.
+fn (s Style) border_color(side BorderSide, index int, span int) string {
+	if s.border == .hidden {
 		return ''
 	}
-	return '\x1b[${s.border_fg}m'
+	if grad := s.border_gradient {
+		c := grad.at(side, index, span)
+		return '\x1b[38;2;${c.r};${c.g};${c.b}m'
+	}
+	param := s.border_param(side)
+	if param == '' {
+		return ''
+	}
+	return '\x1b[${param}m'
+}
+
+// border_run emits count glyphs with a color opener on each cell when a
+// gradient is active. start is the cell offset along the whole side.
+fn (s Style) border_run(side BorderSide, glyph string, count int, span int, start int) string {
+	if count <= 0 {
+		return ''
+	}
+	if s.border_gradient == none || s.border == .hidden {
+		return s.border_color(side, start, span) + repeat(glyph, count)
+	}
+	mut out := ''
+	for i in 0 .. count {
+		out += s.border_color(side, start + i, span) + glyph
+	}
+	return out
 }
 
 // expand_tabs replaces tab characters with tab_width spaces.
@@ -256,6 +369,18 @@ pub fn (s Style) inherit(other Style) Style {
 	}
 	if out.link == '' {
 		out.link = other.link
+	}
+	if out.tab_width == 0 {
+		out.tab_width = other.tab_width
+	}
+	if out.border_fg == '' {
+		out.border_fg = other.border_fg
+	}
+	if out.border_sides == none {
+		out.border_sides = other.border_sides
+	}
+	if out.border_gradient == none {
+		out.border_gradient = other.border_gradient
 	}
 	out.attrs |= other.attrs
 	return out
@@ -461,8 +586,8 @@ fn (s Style) render_block(text string) string {
 		return out + body.join('\n') + '\x1b[0m'
 	}
 	g := glyphs_for(s.border)
-	fg_open := s.border_open()
-	fg_resume := if fg_open == '' { '' } else { s.sgr() }
+	has_color := s.border != .hidden && (s.border_fg != '' || s.border_sides != none || s.border_gradient != none)
+	resume := if has_color { s.sgr() } else { '' }
 	mut title := s.title
 	if inner > 4 {
 		title = truncate_width(title, inner - 2)
@@ -472,10 +597,16 @@ fn (s Style) render_block(text string) string {
 	if top_fill < 0 {
 		top_fill = 0
 	}
-	out += fg_open + g.tl + top_label + repeat(g.h, top_fill) + g.tr + fg_resume + '\n'
-	for line in body {
-		out += fg_open + g.v + fg_resume + line + fg_open + g.v + fg_resume + '\n'
+	label_width := term.printable_len(top_label)
+	out += s.border_color(s.corner_side(.top, .left), 0, 1) + g.tl + top_label
+	out += s.border_run(.top, g.h, top_fill, inner, label_width)
+	out += s.border_color(s.corner_side(.top, .right), 0, 1) + g.tr + resume + '\n'
+	for row, line in body {
+		out += s.border_color(.left, row, body.len) + g.v + resume + line
+		out += s.border_color(.right, row, body.len) + g.v + resume + '\n'
 	}
-	out += fg_open + g.bl + repeat(g.h, inner) + g.br + fg_resume
+	out += s.border_color(s.corner_side(.bottom, .left), 0, 1) + g.bl
+	out += s.border_run(.bottom, g.h, inner, inner, 0)
+	out += s.border_color(s.corner_side(.bottom, .right), 0, 1) + g.br + resume
 	return out + '\x1b[0m'
 }

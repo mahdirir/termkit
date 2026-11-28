@@ -2,9 +2,10 @@
 
 A V toolkit for building interactive terminal applications.
 
-> **Status: core implemented.** The MVU runtime, diffing renderer, styling,
-> core widgets and the CLI framework are available. See `GOALS.md` for the
-> definition of done and `PLAN.md` for the remaining work.
+> **Status: all milestones implemented.** The MVU runtime, diffing renderer,
+> styling, widgets, CLI framework, terminal queries and canvas layers are
+> available. See `GOALS.md` for the definition of done and `PLAN.md` for the
+> milestone record.
 
 ## Why
 
@@ -16,13 +17,13 @@ command line programs.
 
 `termkit` fills those gaps in one zero-dependency VPM module. It uses `term.ui`
 for platform input and adds the missing layers on top. It is and remains a
-standalone package published as `mahdir-ir.termkit`; it is not proposed for
+standalone package published as `mahdirir.termkit`; it is not proposed for
 inclusion in the V standard library.
 
 ## Install
 
 ```v ignore
-v install mahdir-ir.termkit
+v install mahdirir.termkit
 ```
 
 ## Packages
@@ -32,7 +33,8 @@ v install mahdir-ir.termkit
 | `termkit` | Program runtime, messages, commands, keys, filters, lifecycle hooks |
 | `termkit.style` | Foreground/background, RGB/hex/ANSI-256 colors, attributes, borders, padding, margins, alignment |
 | `termkit.widgets` | Text input, viewport, list, table, file picker, focus groups, spinner, progress, timer, help |
-| `termkit.layout` | Rectangles, constraints, horizontal/vertical composition |
+| `termkit.layout` | Rectangles, constraints, composition and layered canvas hit-testing |
+| `termkit.pretty` | Static list and tree pretty-printing |
 | `termkit.cli` | Commands, typed flags, validation, flag groups, help/man, suggestions, completion |
 
 ## Quickstart: an MVU app
@@ -125,6 +127,8 @@ references for every package live in [docs/api](docs/api).
 - `examples/headless.v` — MVU driven by injected messages, no TTY required.
 - `examples/cli_complete.v` — subcommands, aliases, completion, persistent
   hooks and a typed flag with a default.
+- `examples/terminal_query.v` — adaptive theme driven by terminal color replies
+  and a statically rendered tree.
 
 Larger applications are in `examples/apps/`: `todo.v`, `file_browser.v`,
 `log_viewer.v` and `cli_tool.v`.
@@ -207,6 +211,9 @@ library.
   command, and `out`/`err_out` capture generated output in tests.
 - **Thread-safe messages.** `Program.send` can be called from spawned threads;
   the queue is mutex-protected and an optional filter can drop messages.
+- **Terminal-aware.** Color and cursor queries arrive as decoded messages, so
+  themes can adapt to light/dark backgrounds without a real TTY in tests.
+  OSC 52 clipboard, native cursor state and OS task progress are commands.
 - **Lifecycle hooks.** `init_fn` runs when term.ui starts. `cleanup_fn` runs on
   both a normal `quit()` and a shutdown signal; on normal quit termkit also
   emits the reset, cursor-show and alternate-screen-leave sequences. CLI
@@ -251,10 +258,12 @@ sending ordinary events, and the program behaves as before. Windows' native
 console API does not report these sequences; Windows Terminal with the
 sequences enabled is expected to work.
 
-## Deferred work
+## Scope boundary
 
-VPM registration is the only remaining outward step. termkit stays a standalone
-package; there is no plan to fold it into `vlib` or open a `vlang/v` PR.
+termkit is published on VPM as `mahdirir.termkit`. It stays a standalone
+package; there is no plan to fold it into `vlib` or open a `vlang/v` PR. The VPM
+page shows the README from the last published version, so it can lag this
+repository.
 
 ## License
 

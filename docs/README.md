@@ -1,6 +1,6 @@
 # termkit documentation
 
-termkit is a standalone VPM module published as `mahdir-ir.termkit`. It provides
+termkit is a standalone VPM module published as `mahdirir.termkit`. It provides
 an MVU runtime, diffing renderer, reusable widgets, a styling/layout system and
 a CLI framework for V. It stays standalone forever: it is not part
 of the V standard library and is not planned for fold-in to `vlib`.
@@ -17,6 +17,9 @@ of the V standard library and is not planned for fold-in to `vlib`.
   help/man/version, suggestions and shell completion.
 - [Styling and layout guide](styling-layout-guide.md) — colors, attributes,
   borders, padding/alignment and cell-based rectangle layout.
+- [Terminal queries, canvas and pretty printing](terminal-guide.md) — color and
+  cursor replies, adaptive themes, clipboard, OS progress, layered canvases,
+  static trees/lists and border catalog.
 - [C API guide](c-api-guide.md) — build the shared/static libraries, read the
   header, link a C program and respect returned-string lifetimes.
 - [Testing guide](testing-guide.md) — test pure functions, inject messages into

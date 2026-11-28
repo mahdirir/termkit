@@ -41,6 +41,16 @@ mut:
 	quitting    bool
 	pasting     bool
 	paste_buf   string
+	// profile_override is set by ColorProfileMsg and takes precedence over
+	// ProgramOpts.force_profile and environment detection.
+	profile_override ?ColorProfile
+	// Terminal replies are only decoded while a matching query is outstanding.
+	// OSC replies arrive split at the first letter through term.ui, so their
+	// fragments are reassembled here before decoding.
+	pending_report  ?QueryKind
+	report_buf      string
+	report_events   int
+	report_deadline i64
 }
 
 // new_program creates a Program for model.
@@ -221,6 +231,16 @@ fn (mut p Program) handle(msg Msg) {
 		WindowSizeMsg {
 			p.resize_renderer(msg.width, msg.height)
 		}
+		ColorProfileMsg {
+			// Test-controlled profile: keep it forced for later frames and
+			// repaint with the new palette. The model does not need to see it.
+			p.profile_override = msg.profile
+			if mut r := p.renderer {
+				r.set_profile(msg.profile)
+				p.renderer = r
+			}
+			return
+		}
 		else {}
 	}
 	if p.pasting {
@@ -274,6 +294,12 @@ fn (mut p Program) dispatch(cmd Cmd) {
 			p.run_exec(cmd)
 		}
 		QueryCmd {
+			// Only reports matching an outstanding query are decoded. This
+			// keeps ordinary keys (notably CSI R modified F3/F4) untouched.
+			p.pending_report = cmd.kind
+			p.report_buf = ''
+			p.report_events = 0
+			p.report_deadline = time.now().unix_nano() + 2_000_000_000
 			if !isnil(p.ui) {
 				p.ui.write(terminal_query(cmd.kind))
 				p.ui.flush()
@@ -332,6 +358,9 @@ fn (mut p Program) schedule(id int, delay time.Duration, produce fn (i64) Msg, r
 // frame so no extra threads are needed.
 fn (mut p Program) pump_timers() {
 	now := time.now().unix_nano()
+	if p.pending_report != none && now > p.report_deadline {
+		p.end_report()
+	}
 	for i := p.scheduled.len - 1; i >= 0; i-- {
 		s := p.scheduled[i]
 		if now < s.next {
@@ -351,8 +380,121 @@ fn (mut p Program) pump_timers() {
 	}
 }
 
+fn (mut p Program) end_report() {
+	p.pending_report = none
+	p.report_buf = ''
+	p.report_events = 0
+}
+
+fn is_cursor_report(raw string) bool {
+	match parse_cursor_position(raw) {
+		none {
+			return false
+		}
+		else {
+			return true
+		}
+	}
+}
+
+fn is_device_attrs_report(raw string) bool {
+	match parse_device_attrs(raw) {
+		none {
+			return false
+		}
+		else {
+			return true
+		}
+	}
+}
+
+// report_matches rejects ordinary CSI input (arrows, mouse, paste markers and
+// focus reports) even while a cursor query is outstanding. It only accepts a
+// complete, parseable report for the requested kind.
+fn report_matches(kind QueryKind, raw string) bool {
+	return match kind {
+		.bg_color { raw.starts_with('\x1b]11;') }
+		.fg_color { raw.starts_with('\x1b]10;') }
+		.clipboard_read { raw.starts_with('\x1b]52;c') }
+		.cursor_pos { is_cursor_report(raw) }
+		.device_attrs { is_device_attrs_report(raw) }
+	}
+}
+
+// collect_report reassembles a terminal reply while a query is outstanding.
+// term.ui stops escape sequences at the first letter, so OSC reports arrive as
+// several key events; CSI reports normally arrive whole. It returns true when
+// the event was consumed, whether or not it completed the report.
+fn (mut p Program) collect_report(e &tui.Event) bool {
+	// Resizes, mouse events and other non-key input must not disturb a
+	// partially collected reply.
+	if e.typ != .key_down && e.typ != .key_up {
+		return false
+	}
+	kind := p.pending_report or { return false }
+	raw := e.utf8
+	if p.report_buf == '' {
+		if !report_matches(kind, raw) {
+			p.end_report()
+			return false
+		}
+		p.report_buf = raw
+	} else {
+		if raw.len == 0 {
+			p.end_report()
+			return false
+		}
+		if raw.starts_with('\x1b') && raw != '\x1b\\' {
+			// A different escape sequence is a real key, not a fragment.
+			p.end_report()
+			return false
+		}
+		if !raw.starts_with('\x1b') {
+			// term.ui may deliver a printable run with the report's BEL or ST
+			// still attached. Other control bytes belong to real key presses.
+			for i, ch in raw.bytes() {
+				if ch == 0x1b {
+					if i + 1 >= raw.len || raw[i + 1] != `\\` {
+						p.end_report()
+						return false
+					}
+					continue
+				}
+				if ch == 0x07 {
+					continue
+				}
+				if ch < 0x20 || ch == 0x7f {
+					p.end_report()
+					return false
+				}
+			}
+		}
+		p.report_buf += raw
+	}
+	p.report_events++
+	if p.report_events > 128 || p.report_buf.len > 8192 {
+		p.end_report()
+		return false
+	}
+	if report := decode_terminal_report(p.report_buf) {
+		p.send(report)
+		p.end_report()
+		return true
+	}
+	// A complete but unparsable report with a terminator is dropped rather
+	// than leaking its fragments to the model as keystrokes.
+	if p.report_buf.ends_with('\x07') || p.report_buf.ends_with('\x1b\\') {
+		p.end_report()
+		return true
+	}
+	return true
+}
+
 fn event_cb(e &tui.Event, user_data voidptr) {
 	mut p := unsafe { &Program(user_data) }
+	if p.collect_report(e) {
+		return
+	}
 	p.send(msg_from_event(e))
 }
 
@@ -393,11 +535,7 @@ fn frame_cb(user_data voidptr) {
 	if isnil(p.ui) {
 		return
 	}
-	profile := if forced := p.opts.force_profile {
-		forced
-	} else {
-		detect_color_profile()
-	}
+	profile := p.profile_override or { p.opts.force_profile or { detect_color_profile() } }
 	w := if p.ui.window_width > 0 { p.ui.window_width } else { 80 }
 	h := if p.ui.window_height > 0 { p.ui.window_height } else { 24 }
 	p.ui.write(p.draw_frame(profile, w, h))
@@ -509,6 +647,8 @@ fn is_repeat_report(raw string) bool {
 }
 
 fn msg_from_event(e &tui.Event) Msg {
+	// Query replies are decoded by collect_report while a query is pending.
+	// Decoding every CSI R sequence here would swallow modified F3/F4 keys.
 	if e.typ == .key_down || e.typ == .key_up {
 		// term.ui passes unrecognised escape sequences through in utf8. That
 		// lets termkit support bracketed paste and focus reports without

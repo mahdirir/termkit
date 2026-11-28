@@ -85,6 +85,22 @@ pub fn blend_rgb(a Rgb, b Rgb, t f64) Rgb {
 	}
 }
 
+// luminance returns perceived brightness on a 0..255 scale.
+pub fn (c Rgb) luminance() f64 {
+	return 0.299 * f64(c.r) + 0.587 * f64(c.g) + 0.114 * f64(c.b)
+}
+
+// is_dark reports whether the color is closer to black than white.
+pub fn (c Rgb) is_dark() bool {
+	return c.luminance() < 128.0
+}
+
+// alpha_blend composites fg over bg, treating alpha in [0, 1] as the opacity
+// of fg. Values outside the range are clamped by blend_rgb.
+pub fn alpha_blend(fg Rgb, bg Rgb, alpha f64) Rgb {
+	return blend_rgb(bg, fg, alpha)
+}
+
 // darken moves a color toward black by t in [0, 1].
 pub fn darken(c Rgb, t f64) Rgb {
 	return blend_rgb(c, Rgb{}, t)
@@ -113,6 +129,13 @@ pub fn (s ColorScheme) resolve(dark_bg bool) Rgb {
 		return s.dark
 	}
 	return s.light
+}
+
+// resolve_auto picks a variant using COLORFGBG when it is available. Unknown
+// environments default to the dark variant, which matches most terminals.
+pub fn (s ColorScheme) resolve_auto() Rgb {
+	dark := detect_dark_background() or { true }
+	return s.resolve(dark)
 }
 
 // detect_dark_background reads COLORFGBG to guess a dark background. It

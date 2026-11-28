@@ -45,6 +45,18 @@ pub fn detect_color_profile() ColorProfile {
 	return color_profile_from_env(os.getenv('NO_COLOR'), os.getenv('COLORTERM'), os.getenv('TERM'))
 }
 
+// ColorProfileMsg overrides the profile used to render frames. It is mainly
+// useful for tests and screenshots that need a deterministic palette.
+pub struct ColorProfileMsg {
+pub:
+	profile ColorProfile
+}
+
+// set_color_profile forces the renderer to use profile from the next frame on.
+pub fn set_color_profile(profile ColorProfile) Cmd {
+	return msg_cmd(ColorProfileMsg{ profile: profile })
+}
+
 struct Cell {
 	text  string
 	width int
@@ -58,9 +70,8 @@ struct Cell {
 // strings.
 pub struct Renderer {
 pub mut:
-	width  int
-	height int
-pub:
+	width   int
+	height  int
 	profile ColorProfile
 mut:
 	cells        []Cell
@@ -71,6 +82,9 @@ mut:
 	// dirty records that the grid changed since the last frame. Without it a
 	// second frame() call would look like every cell was erased.
 	dirty bool = true
+	// force_full repaints every live cell while still using prev to emit
+	// erasures for cells that disappeared.
+	force_full bool
 }
 
 // new_renderer creates a blank renderer of the given size.
@@ -84,6 +98,17 @@ pub fn new_renderer(width int, height int, profile ColorProfile) Renderer {
 		cells:   []Cell{len: size, init: blank}
 		prev:    []Cell{len: size, init: blank}
 	}
+}
+
+// set_profile changes the color profile and forces a full repaint. The diff
+// baseline is kept so cells that disappear from the view are still erased.
+pub fn (mut r Renderer) set_profile(profile ColorProfile) {
+	if r.profile == profile {
+		return
+	}
+	r.profile = profile
+	r.force_full = true
+	r.dirty = true
 }
 
 // resize changes the grid dimensions. The diff baseline is reset so the next
@@ -357,7 +382,7 @@ pub fn (mut r Renderer) frame() string {
 		mut text := ''
 		if c.width > 0 {
 			unchanged := c.text == p.text && c.fg == p.fg && c.bg == p.bg && c.attrs == p.attrs
-			if unchanged {
+			if unchanged && !r.force_full {
 				if c.width == 1 || idx + 1 >= r.cells.len || r.prev[idx + 1].text == '' {
 					continue
 				}
@@ -413,6 +438,7 @@ pub fn (mut r Renderer) frame() string {
 	r.clear_cells()
 	r.has_rendered = true
 	r.dirty = false
+	r.force_full = false
 	if out == '' {
 		return ''
 	}

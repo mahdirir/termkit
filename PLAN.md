@@ -2,15 +2,15 @@
 
 ## Status
 
-All six milestones are complete and the package is registered on VPM as
-`mahdir-ir.TermKit`. termkit is a standalone VPM package. Future work from
-rival-gap research is tracked as milestones M7–M13 below.
+All milestones M1–M13 are complete and the package is registered on VPM as
+`mahdirir.termkit`. termkit is a standalone VPM package. Milestones M7–M13
+came from rival-gap research and are recorded below.
 
 ## Decisions
 
 | Decision | Choice |
 | --- | --- |
-| Deliverable | Standalone VPM module `mahdir-ir.termkit` |
+| Deliverable | Standalone VPM module `mahdirir.termkit` |
 | Scope | Both TUI and CLI layers in one module |
 | Placement | Standalone VPM repo; no `vlib` fold-in and no `vlang/v` PR |
 | Compatibility | Independent implementation with conventional names, no copied code |
@@ -146,7 +146,7 @@ termkit/
 - [x] Man page generation.
 - [x] Injectable streams, context cancellation.
 
-### M6 — CLI extras, docs and release prep (complete; VPM pending approval)
+### M6 — CLI extras, docs and release prep (complete)
 
 - [x] Completion scripts for bash/zsh/fish/powershell and `__complete`.
 - [x] Hidden/deprecated flags and commands, required flags.
@@ -164,9 +164,9 @@ termkit/
 - [x] Every public symbol has a doc comment; `v doc -all termkit` succeeds.
 - [x] Golden completion fixture for the bash script.
 - [x] Push to `mahdir-ir/termkit`.
-- [x] VPM registration as `mahdir-ir.TermKit` (live on vpm.vlang.io).
+- [x] VPM registration as `mahdirir.termkit` (live on vpm.vlang.io).
 
-### M7 — Subprocess + TTY control (future)
+### M7 — Subprocess + TTY control (done)
 
 - [x] `Exec`-style blocking subprocess: suspend TTY, run command, restore + resume.
 - [x] `ReleaseTerminal` / `RestoreTerminal` public API for user-driven pauses.
@@ -230,19 +230,27 @@ termkit/
 - [x] Overridable help func and version template; suggestion tuning
       (aliases, minimum-distance threshold); config-file convention docs.
 
-### M13 — Color + canvas (future)
+### M13 — Color + canvas (done)
 
-- [ ] Terminal queries (background/foreground color, cursor position,
-      capability replies) enabling adaptive themes.
-- [ ] Adaptive light/dark colors, color math (blend/darken/lighten/alpha),
+- [x] Terminal queries (background/foreground color, cursor position,
+      capability replies) enabling adaptive themes. OSC 10/11, CSI 6n and
+      CSI c replies are decoded into messages; `TerminalColor.is_dark()`
+      feeds `ColorScheme.resolve()`.
+- [x] Adaptive light/dark colors, color math (blend/darken/lighten/alpha),
       extra attributes (faint, blink, strikethrough, underline styles,
       hyperlinks), tab-width handling.
-- [ ] Layers/canvas compositor with hit-testing; typed mouse messages
-      (click/release/wheel/motion with modifiers); OSC52 clipboard.
-- [ ] Static list/tree pretty-print packages; border catalog (variants,
-      per-side colors, gradient blend, layout-preserving hidden border).
-- [ ] Environment message + forced color-profile message (test ergonomics);
-      native cursor object; OS-level progress/task-status view state.
+- [x] Layers/canvas compositor with hit-testing; typed mouse messages
+      (click/release/wheel/motion with modifiers); OSC52 clipboard write and
+      read replies.
+- [x] Static list/tree pretty-print package (`termkit.pretty`); border
+      catalog (variants, per-side colors, gradient blend, layout-preserving
+      hidden border).
+- [x] Environment message + forced color-profile message (test ergonomics);
+      native cursor object; typed OS-level progress/task-status view state.
+
+M13 is covered by `terminal_test.v`, `style/color_extra_test.v`,
+`style/style_m13_test.v`, `layout/canvas_test.v` and `pretty/pretty_test.v`,
+plus the `examples/terminal_query.v` example and `docs/terminal-guide.md`.
 
 ## Test strategy
 

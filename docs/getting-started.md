@@ -5,10 +5,10 @@
 Install the module from VPM:
 
 ```sh
-v install mahdir-ir.termkit
+v install mahdirir.termkit
 ```
 
-termkit is and remains a standalone package (`mahdir-ir.termkit`). It is not
+termkit is and remains a standalone package (`mahdirir.termkit`). It is not
 submitted to, or folded into, the V standard library.
 
 Import only the packages you need:
@@ -18,14 +18,15 @@ Import only the packages you need:
 | `termkit` | `Program`, `Model`, `Msg`, `Cmd`, keys, renderer |
 | `termkit.widgets` | Text input, list, table, tree, file picker, progress |
 | `termkit.style` | Colors, attributes, borders, padding, margins |
-| `termkit.layout` | Rectangles, sizes, stacking and placement |
+| `termkit.layout` | Rectangles, sizes, stacking, canvas layers and hit-testing |
+| `termkit.pretty` | Static list and tree pretty-printing |
 | `termkit.cli` | Commands, typed flags, help, completion |
 
 ## A minimal MVU program
 
 A termkit app owns its state in a model with three methods: `init`, `update`
 and `view`. Save this as `main.v` in a directory with a `v.mod` that depends on
-`mahdir-ir.termkit`:
+`mahdirir.termkit`:
 
 ```v ignore
 module main
