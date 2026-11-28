@@ -20,8 +20,6 @@ of the V standard library and is not planned for fold-in to `vlib`.
 - [Terminal queries, canvas and pretty printing](terminal-guide.md) — color and
   cursor replies, adaptive themes, clipboard, OS progress, layered canvases,
   static trees/lists and border catalog.
-- [C API guide](c-api-guide.md) — build the shared/static libraries, read the
-  header, link a C program and respect returned-string lifetimes.
 - [Testing guide](testing-guide.md) — test pure functions, inject messages into
   a headless `Program`, and run the format/check/test commands.
 

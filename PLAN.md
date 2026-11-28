@@ -154,10 +154,9 @@ termkit/
       `examples/widgets.v`, `examples/focus.v`.
 - [x] More examples: `tabs_tree.v`, `timer.v`, `style.v`, `headless.v`,
       `cli_complete.v`; all nine compile, non-interactive ones run.
-- [x] C API: exported `tk_*` ABI, generated header, shared + static builds,
-      `tools/build_c.v`, C smoke test passing for both library forms.
 - [x] Guides in `docs/` (getting started, MVU, widgets, CLI, styling/layout,
-      C API, testing) and generated API reference in `docs/api/`.
+      terminal queries and canvas, testing) and generated API reference in
+      `docs/api/`.
 - [x] Larger example apps in `examples/apps/`: todo, file browser, log viewer,
       CLI tool.
 - [x] Full `v fmt -l`, `v check-md`, `v -silent test .` pass locally.

@@ -1,15 +1,6 @@
 # V build artifacts
 *.exe
 *.o
-*.a
-*.so
-*.pdb
-*.ilk
-*.exp
-*.lib
-*.obj
-*.dll
-*.dylib
 *.tmp.c
 v_*.exe
 
@@ -17,4 +8,3 @@ v_*.exe
 .vtmp/
 build/
 .tmp/
-dist/
