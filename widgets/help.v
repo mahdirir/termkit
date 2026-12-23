@@ -1,5 +1,7 @@
 module widgets
 
+import term
+
 // Binding associates a key with a short description. Disabled bindings are
 // hidden from the help view.
 pub struct Binding {
@@ -29,8 +31,9 @@ fn (h Help) short_view() string {
 	vis := h.visible()
 	mut key_width := 0
 	for b in vis {
-		if b.key.len > key_width {
-			key_width = b.key.len
+		w := term.printable_len(b.key)
+		if w > key_width {
+			key_width = w
 		}
 	}
 	mut out := []string{}
@@ -47,8 +50,9 @@ fn (h Help) full_view() string {
 	mut cells := []string{}
 	mut key_width := 0
 	for b in vis {
-		if b.key.len > key_width {
-			key_width = b.key.len
+		w := term.printable_len(b.key)
+		if w > key_width {
+			key_width = w
 		}
 	}
 	for b in vis {

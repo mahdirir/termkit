@@ -58,3 +58,26 @@ fn test_list_style_fn_styles_each_row() {
 	view := l.view()
 	assert view.contains('\x1b[31m'), view
 }
+
+fn test_table_set_width_remeasures_without_replacing_data() {
+	mut t := Table{}
+	t.set_data(['a', 'b'], [['0123456789', '0123456789']])
+	full := t.widths[0]
+	assert full == 10, '${full}'
+	t.set_width(20)
+	assert t.widths[0] < full, '${t.widths}'
+	line := t.view().split_into_lines()[0]
+	assert term.printable_len(line) <= 20, '${line}'
+}
+
+fn test_help_aligns_wide_keys_by_display_width() {
+	h := Help{
+		bindings: [
+			Binding{ key: '日本', description: 'wide' },
+			Binding{ key: 'x', description: 'narrow' },
+		]
+	}
+	lines := h.view().split_into_lines()
+	assert lines[0] == '日本  wide', lines[0]
+	assert lines[1] == 'x     narrow', lines[1]
+}

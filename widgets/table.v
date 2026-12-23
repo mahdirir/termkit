@@ -71,6 +71,13 @@ pub fn (mut t Table) set_data(headers []string, rows [][]string) {
 	t.offset = 0
 }
 
+// set_width changes the available width and re-measures the columns. Call it
+// after a WindowSizeMsg instead of replacing the data.
+pub fn (mut t Table) set_width(width int) {
+	t.width = width
+	t.widths = t.measure()
+}
+
 // update moves the selection.
 pub fn (mut t Table) update(msg termkit.Msg) {
 	match msg {
