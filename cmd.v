@@ -53,6 +53,14 @@ pub:
 	args []string
 }
 
+// AsyncCmd runs run on its own thread and delivers the message it returns.
+// Use it for work that would freeze the frame loop, such as a blocking
+// network call; the model stays on the UI thread.
+pub struct AsyncCmd {
+pub:
+	run fn () Msg = unsafe { nil }
+}
+
 // Cmd is a request for side effects from an update. It is a sum type rather
 // than a bare function so that messages and timers remain ordinary values.
 pub type Cmd = NoCmd
@@ -63,6 +71,7 @@ pub type Cmd = NoCmd
 	| TickCmd
 	| EveryCmd
 	| ExecCmd
+	| AsyncCmd
 	| QueryCmd
 	| ClipboardCmd
 	| EnvCmd
@@ -150,6 +159,12 @@ pub fn exec_cmd(id int, path string, args []string) Cmd {
 	return Cmd(ExecCmd{ id: id, path: path, args: args })
 }
 
+// async_cmd runs run on its own thread and delivers the message it returns
+// on a later frame. A slow function here cannot freeze rendering.
+pub fn async_cmd(run fn () Msg) Cmd {
+	return Cmd(AsyncCmd{ run: run })
+}
+
 // set_window_title asks the runtime to change the terminal title.
 pub fn set_window_title(title string) Cmd {
 	return msg_cmd(TitleMsg{ title: title })
@@ -202,6 +217,7 @@ fn collect_delivered_msgs(cmd Cmd, mut out []Msg, depth int) {
 		TickCmd {}
 		EveryCmd {}
 		ExecCmd {}
+		AsyncCmd {}
 		QueryCmd {}
 		ClipboardCmd {}
 		EnvCmd {}

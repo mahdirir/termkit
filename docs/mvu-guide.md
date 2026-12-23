@@ -58,6 +58,11 @@ every keystroke would leak. Use these constructors:
 | `termkit.sequence(c1, c2, ...)` | Run commands in order |
 | `termkit.tick(id, d, produce)` | Deliver one message after duration `d` |
 | `termkit.every(id, d, produce)` | Deliver a message on each interval `d` |
+| `termkit.async_cmd(run)` | Run `fn () Msg` on a worker thread, deliver its message later |
+
+`async_cmd` is for work that would block the frame loop, such as a network
+call: the model stays on the UI thread and receives the message when the
+worker finishes.
 
 `batch_array` and `sequence_array` take a `[]Cmd`. The timer callbacks have
 the signature `fn (i64) Msg` and receive the timestamp at which the message
