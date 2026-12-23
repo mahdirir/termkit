@@ -34,7 +34,9 @@ fn (p Paginator) pages() int {
 pub fn (mut p Paginator) set_total(total int) {
 	p.total = total
 	pages := p.pages()
-	if pages > 0 && p.page >= pages {
+	if pages <= 0 {
+		p.page = 0
+	} else if p.page >= pages {
 		p.page = pages - 1
 	}
 	if p.page < 0 {
@@ -44,11 +46,18 @@ pub fn (mut p Paginator) set_total(total int) {
 
 // start returns the index of the first item on the current page.
 pub fn (p Paginator) start() int {
-	return p.page * p.per_page
+	s := p.page * p.per_page
+	if s > p.total {
+		return p.total
+	}
+	return s
 }
 
 // end returns the index just past the last item on the current page.
 pub fn (p Paginator) end() int {
+	if p.per_page <= 0 {
+		return p.start()
+	}
 	e := p.start() + p.per_page
 	return if e > p.total { p.total } else { e }
 }
