@@ -1,5 +1,6 @@
 module widgets
 
+import term
 import termkit
 import termkit.style
 
@@ -13,6 +14,9 @@ pub mut:
 	// offset is the first visible row when height limits the view.
 	offset int
 	height int
+	// width is the total cells available including the 2-cell marker. When
+	// positive, columns are shrunk so no rendered line is wider.
+	width int
 	// header_style styles the header row. The zero style renders plainly.
 	header_style style.Style
 	// style_fn returns the style for a body cell. A zero style renders
@@ -23,27 +27,39 @@ pub mut:
 fn (t &Table) measure() []int {
 	mut widths := []int{len: t.headers.len}
 	for i, header in t.headers {
-		widths[i] = term_visible(header)
+		widths[i] = term.printable_len(header)
 	}
 	for row in t.rows {
 		for i in 0 .. row.len {
 			if i < widths.len {
-				w := term_visible(row[i])
+				w := term.printable_len(row[i])
 				if w > widths[i] {
 					widths[i] = w
 				}
 			}
 		}
 	}
-	return widths
-}
-
-fn term_visible(s string) int {
-	mut n := 0
-	for _ in s.runes() {
-		n++
+	if t.width > 0 && widths.len > 0 {
+		mut total := 2 + 2 * (widths.len - 1)
+		for w in widths {
+			total += w
+		}
+		// Shrink the widest column first: it loses the least information.
+		for total > t.width {
+			mut widest := 0
+			for i, w in widths {
+				if w > widths[widest] {
+					widest = i
+				}
+			}
+			if widths[widest] <= 3 {
+				break
+			}
+			widths[widest]--
+			total--
+		}
 	}
-	return n
+	return widths
 }
 
 // set_data replaces the table contents.
@@ -55,6 +71,13 @@ pub fn (mut t Table) set_data(headers []string, rows [][]string) {
 	t.offset = 0
 }
 
+// set_width changes the available width and re-measures the columns. Call it
+// after a WindowSizeMsg instead of replacing the data.
+pub fn (mut t Table) set_width(width int) {
+	t.width = width
+	t.widths = t.measure()
+}
+
 // update moves the selection.
 pub fn (mut t Table) update(msg termkit.Msg) {
 	match msg {
@@ -62,6 +85,7 @@ pub fn (mut t Table) update(msg termkit.Msg) {
 			if msg.kind != .press {
 				return
 			}
+			page := if t.height > 0 { t.height } else { 10 }
 			match msg.key {
 				termkit.key_up {
 					if t.selected > 0 {
@@ -72,6 +96,24 @@ pub fn (mut t Table) update(msg termkit.Msg) {
 					if t.selected < t.rows.len - 1 {
 						t.selected++
 					}
+				}
+				termkit.key_page_up {
+					t.selected -= page
+					if t.selected < 0 {
+						t.selected = 0
+					}
+				}
+				termkit.key_page_down {
+					t.selected += page
+					if t.selected > t.rows.len - 1 {
+						t.selected = if t.rows.len > 0 { t.rows.len - 1 } else { 0 }
+					}
+				}
+				termkit.key_home {
+					t.selected = 0
+				}
+				termkit.key_end {
+					t.selected = if t.rows.len > 0 { t.rows.len - 1 } else { 0 }
 				}
 				else {}
 			}
@@ -108,7 +150,7 @@ fn render_row(cells []string, widths []int, marker string, row int, style_fn ?fn
 			out += '  '
 		}
 		w := if i < widths.len { widths[i] } else { 0 }
-		mut text := pad(cell, w)
+		mut text := pad(truncate(cell, w), w)
 		if f := style_fn {
 			st := f(row, i)
 			if st != style.Style{} {
@@ -125,7 +167,7 @@ pub fn (t Table) view() string {
 	mut header_cells := []string{}
 	for i, h in t.headers {
 		w := if i < t.widths.len { t.widths[i] } else { 0 }
-		mut text := pad(h, w)
+		mut text := pad(truncate(h, w), w)
 		if t.header_style != style.Style{} {
 			text = t.header_style.apply(text)
 		}

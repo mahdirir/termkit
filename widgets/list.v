@@ -1,6 +1,7 @@
 module widgets
 
 import termkit
+import termkit.style
 
 // List is a filterable, scrollable selection list.
 pub struct List {
@@ -27,6 +28,9 @@ pub mut:
 	// filter_fn decides whether item matches query. The default is a
 	// case-insensitive substring match. May be nil.
 	filter_fn ?fn (item string, query string) bool
+	// style_fn styles each rendered row. It receives the item index and
+	// whether the row is the cursor. A zero style renders plainly. May be nil.
+	style_fn ?fn (index int, selected bool) style.Style
 }
 
 // set_status shows a footer line such as a spinner state or item count.
@@ -179,6 +183,34 @@ pub fn (mut l List) update(msg termkit.Msg) {
 						l.selected = vis[0]
 					}
 				}
+				termkit.key_page_up {
+					pos -= if l.height > 0 { l.height } else { 10 }
+					if pos < 0 {
+						pos = 0
+					}
+					if vis.len > 0 {
+						l.selected = vis[pos]
+					}
+				}
+				termkit.key_page_down {
+					pos += if l.height > 0 { l.height } else { 10 }
+					if pos > vis.len - 1 {
+						pos = vis.len - 1
+					}
+					if vis.len > 0 {
+						l.selected = vis[pos]
+					}
+				}
+				termkit.key_home {
+					if vis.len > 0 {
+						l.selected = vis[0]
+					}
+				}
+				termkit.key_end {
+					if vis.len > 0 {
+						l.selected = vis[vis.len - 1]
+					}
+				}
 				termkit.key_backspace {
 					if l.filter.len > 0 {
 						l.filter = l.filter[..l.filter.len - 1]
@@ -283,7 +315,14 @@ pub fn (l List) view() string {
 		if l.width > 0 {
 			line = pad(truncate(line, l.width - 2), l.width - 2)
 		}
-		out << marker + line
+		mut row_text := marker + line
+		if f := l.style_fn {
+			st := f(idx, idx == l.selected)
+			if st != style.Style{} {
+				row_text = st.apply(row_text)
+			}
+		}
+		out << row_text
 	}
 	if out.len == 0 {
 		return 'no matches'

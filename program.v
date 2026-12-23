@@ -35,12 +35,15 @@ mut:
 	ui          &tui.Context = unsafe { nil }
 	queue_mutex &sync.Mutex  = unsafe { nil }
 	queue       []Msg
-	scheduled   []Scheduled
-	renderer    ?Renderer
-	next_id     int
-	quitting    bool
-	pasting     bool
-	paste_buf   string
+	// async_ch carries messages from async_cmd worker threads; frame_cb
+	// drains it into the normal queue.
+	async_ch  chan Msg
+	scheduled []Scheduled
+	renderer  ?Renderer
+	next_id   int
+	quitting  bool
+	pasting   bool
+	paste_buf string
 	// profile_override is set by ColorProfileMsg and takes precedence over
 	// ProgramOpts.force_profile and environment detection.
 	profile_override ?ColorProfile
@@ -59,6 +62,7 @@ pub fn new_program(model Model, opts ProgramOpts) Program {
 		model:       model
 		opts:        opts
 		queue_mutex: sync.new_mutex()
+		async_ch:    chan Msg{cap: 64}
 	}
 }
 
@@ -293,6 +297,11 @@ fn (mut p Program) dispatch(cmd Cmd) {
 		ExecCmd {
 			p.run_exec(cmd)
 		}
+		AsyncCmd {
+			if !isnil(cmd.run) {
+				go run_async(cmd.run, p.async_ch)
+			}
+		}
 		QueryCmd {
 			// Only reports matching an outstanding query are decoded. This
 			// keeps ordinary keys (notably CSI R modified F3/F4) untouched.
@@ -498,8 +507,28 @@ fn event_cb(e &tui.Event, user_data voidptr) {
 	p.send(msg_from_event(e))
 }
 
+// run_async executes one async command and posts its message back through
+// the program's channel. It takes no Program reference, so it is safe to run
+// on a worker thread.
+fn run_async(run fn () Msg, ch chan Msg) {
+	ch <- run()
+}
+
+// drain_async moves finished background messages onto the normal queue
+// without waiting for a new one.
+fn (mut p Program) drain_async() {
+	for {
+		mut msg := Msg(NoopMsg{})
+		if p.async_ch.try_pop(mut msg) != .success {
+			break
+		}
+		p.send(msg)
+	}
+}
+
 fn frame_cb(user_data voidptr) {
 	mut p := unsafe { &Program(user_data) }
+	p.drain_async()
 	p.pump_timers()
 	p.process_queue()
 	if f := p.opts.cancel {
@@ -564,7 +593,10 @@ fn (mut p Program) draw_frame(profile ColorProfile, width int, height int) strin
 // context_cancelled reports whether ctx has been cancelled.
 pub fn context_cancelled(ctx context.Context) bool {
 	mut c := ctx
-	return c.err() != none
+	if c.err() is none {
+		return false
+	}
+	return true
 }
 
 fn (mut p Program) resize_renderer(width int, height int) {

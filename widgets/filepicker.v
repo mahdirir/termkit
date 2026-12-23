@@ -150,7 +150,21 @@ pub fn (p FilePicker) selection() string {
 }
 
 // update handles navigation and selection keys.
-pub fn (mut p FilePicker) update(msg termkit.Msg) {
+// parent_path is the folder above path, normalised. os.dir drops the
+// separator, so a first-level folder yields 'C:' - the current directory of
+// drive C, not its root - and relative paths would pile up '..' segments.
+pub fn parent_path(path string) string {
+	mut parent := os.dir(path)
+	if parent == '' || parent == path {
+		parent = os.join_path(path, '..')
+	}
+	if parent.ends_with(':') {
+		parent += os.path_separator
+	}
+	return os.real_path(parent)
+}
+
+fn (mut p FilePicker) update(msg termkit.Msg) {
 	if !p.focused {
 		return
 	}
@@ -183,11 +197,7 @@ pub fn (mut p FilePicker) update(msg termkit.Msg) {
 					p.cursor = p.entries.len - 1
 				}
 				termkit.key_backspace {
-					mut parent := os.dir(p.path)
-					if parent == '' || parent == p.path {
-						parent = os.join_path(p.path, '..')
-					}
-					p.path = parent
+					p.path = parent_path(p.path)
 					p.reload() or { return }
 				}
 				termkit.key_enter {
